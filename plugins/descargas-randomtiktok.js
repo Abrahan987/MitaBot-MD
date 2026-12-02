@@ -1,4 +1,4 @@
-import { randomTikTok } from '../lib/tiktok.js'
+import { randomTikTok, fetchVideo } from '../lib/tiktok.js'
 
 const QUERIES = ['story wa', 'story sad', 'video fun', 'story galau', 'story sindiran', 'video viral', 'gatos', 'memes']
 
@@ -6,11 +6,13 @@ let handler = async (m, { conn }) => {
   await m.reply(global.wait)
 
   try {
-    const query = QUERIES[Math.floor(Math.random() * QUERIES.length)]
-    const video = await randomTikTok(query)
+    const video = await randomTikTok(QUERIES)
+    const buffer = await fetchVideo(video)
 
     await conn.sendMessage(m.chat, {
-      video: { url: video.videoUrl },
+      video: buffer,
+      mimetype: 'video/mp4',
+      fileName: 'tiktok.mp4',
       caption: `${global.emoji} ${video.title || 'TikTok random'}`,
     }, { quoted: m })
   } catch (e) {

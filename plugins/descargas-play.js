@@ -1,4 +1,3 @@
-import yts from 'yt-search'
 import fs from 'fs'
 import pkg from '@whiskeysockets/baileys'
 import { download, removeFile, search, detect } from '../lib/ytdlp.js'
@@ -26,11 +25,7 @@ let handler = async (m, { conn, text, command, usedPrefix }) => {
       url = found[0].url
       video = { title: found[0].title, timestamp: found[0].duration, thumbnail: found[0].thumbnail, author: { name: found[0].uploader } }
     } else {
-      const list = await yts(url)
-      if (!list.videos.length) throw new Error('No se encontró el video, intenta con otro título.')
-      const v = list.videos[0]
-      url = v.url
-      video = { title: v.title, timestamp: v.timestamp, thumbnail: v.thumbnail, author: { name: v.author?.name }, views: v.views, ago: v.ago }
+      throw new Error('No se encontró el video, intenta con otro título o usa un enlace directo.')
     }
   } else {
     video = await search(url, { limit: 1 }).then(r => r[0] || {}).catch(() => ({}))

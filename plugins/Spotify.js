@@ -40,8 +40,15 @@ let handler = async (m, { conn, text, command, usedPrefix }) => {
     if (info?.title) meta = { ...meta, ...info }
   }
 
-  const query = isSpotify ? `${meta.title} audio` : input
-  const results = await search(query, { limit: 5 })
+  const queries = isSpotify ? [`${meta.title} audio`, `${meta.title}`, `${meta.title} lyrics`] : [input]
+  const results = []
+  for (const query of queries) {
+    const found = await search(query, { limit: 5 }).catch(() => [])
+    for (const item of found) {
+      if (item.url && !results.some(v => v.url === item.url)) results.push(item)
+    }
+    if (results.length >= 8) break
+  }
   if (!results.length) throw new Error('No se encontró la canción.')
 
   await m.reply(`🎧 *${results[0].title}*\n⏳ Descargando...`)
@@ -49,7 +56,7 @@ let handler = async (m, { conn, text, command, usedPrefix }) => {
   let res = null
   let track = null
   const errors = []
-  for (const candidate of results) {
+  for (const candidate of results.slice(0, 8)) {
     try {
       res = await download(candidate.url, { mode: 'audio', audioFormat: 'm4a' })
       track = candidate

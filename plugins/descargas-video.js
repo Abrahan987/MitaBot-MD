@@ -1,4 +1,3 @@
-import yts from 'yt-search'
 import fs from 'fs'
 import { download, removeFile, search } from '../lib/ytdlp.js'
 
@@ -19,18 +18,7 @@ let handler = async (m, { conn, text, command, usedPrefix }) => {
         url = found[0].url
         meta = found[0]
       } else {
-        const list = await yts(url)
-        if (!list.videos.length) throw new Error('Video no encontrado, intenta con otro título.')
-        const v = list.videos[0]
-        url = v.url
-        meta = {
-          title: v.title,
-          duration: v.timestamp,
-          thumbnail: v.thumbnail,
-          uploader: v.author?.name,
-          views: v.views,
-          ago: v.ago,
-        }
+        throw new Error('Video no encontrado, intenta con otro título o usa un enlace directo.')
       }
     }
 

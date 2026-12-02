@@ -1,22 +1,5 @@
-import fs from 'fs'
-import fetch from 'node-fetch'
-import { searchTikTok } from '../lib/tiktok.js'
-import { download, removeFile } from '../lib/ytdlp.js'
+import { searchTikTok, fetchVideo } from '../lib/tiktok.js'
 const { proto, generateWAMessageFromContent, generateWAMessageContent } = (await import('@whiskeysockets/baileys')).default
-
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-
-async function getVideoBuffer(item) {
-  if (item.pageUrl) {
-    const res = await download(item.pageUrl, { mode: 'video', quality: 360 })
-    const buffer = fs.readFileSync(res.path)
-    removeFile(res.path)
-    return buffer
-  }
-  const res = await fetch(item.videoUrl, { headers: { 'User-Agent': UA, Referer: 'https://www.tiktok.com/' }, timeout: 40000 })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  return res.buffer()
-}
 
 const handler = async (message, { conn, text, usedPrefix, command }) => {
   if (!text) return conn.reply(message.chat, `${global.emoji} Ingresa lo que deseas buscar en TikTok.\n\n*Ejemplo:*\n${usedPrefix + command} gatos`, message)
@@ -32,7 +15,7 @@ const handler = async (message, { conn, text, usedPrefix, command }) => {
     for (const result of results.slice(0, 4)) {
       let videoMessage
       try {
-        const buffer = await getVideoBuffer(result)
+        const buffer = await fetchVideo(result, { quality: 360 })
         if (buffer.length > 12 * 1024 * 1024) continue
         ({ videoMessage } = await generateWAMessageContent({ video: buffer }, { upload: conn.waUploadToServer }))
       } catch {
