@@ -16,20 +16,40 @@ global.botNumber = '' //Ejemplo: 5732000000
 
 //*─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─*
 
-global.owner = [ 
-   ['50584887870', '🜲 JonathanG 🜲', true], 
-   ['51901930696', 'Angelithoxz', true], 
-   ['56940429343', 'ABRAHAN-M',true], 
-   [''], 
-   [''] 
- ];
+const OWNER_NAMES = {
+  '50584887870': '🜲 JonathanG 🜲',
+  '51901930696': 'Angelithoxz',
+  '56940429343': 'ABRAHAN-M',
+}
+global.owner = (process.env.OWNER_NUMBERS || Object.keys(OWNER_NAMES).join(','))
+  .split(',')
+  .map(n => n.trim())
+  .filter(Boolean)
+  .map(n => [n, OWNER_NAMES[n] || 'Owner', true])
 global.mods = []
-global.suittag = ["50584887870"]
-global.prems = [""]
+global.suittag = [global.owner[0][0]]
+global.prems = []
+
+// Emojis y textos compartidos por los plugins.
+// Antes se definían dentro de plugins/main-allfake.js; si ese plugin fallaba,
+// todos los comandos lanzaban "emoji is not defined".
+global.rwait = '🕒'
+global.done = '✅'
+global.error = '✖️'
+global.msm = '⚠︎'
+global.emoji = '❀'
+global.emoji2 = '✧'
+global.emoji3 = '✦'
+global.emoji4 = '❍'
+global.emoji5 = '✰'
+global.wait = '❍ Espera un momento.'
+global.waitt = global.wait
+global.waittt = global.wait
+global.waitttt = global.wait
 
 //*─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─⭒─ׄ─ׅ─ׄ─*
 
-global.vs = '1.0.0'
+global.vs = '1.8.2'
 global.nameqr = 'MitaBot-MD'
 global.namebot = 'MitaBot'
 global.sessions = 'Sessions'

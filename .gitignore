@@ -1,0 +1,9 @@
+node_modules/
+Sessions/
+JadiBots/
+tmp/
+src/database/database.json
+cookies.txt
+.env
+*.log
+.DS_Store

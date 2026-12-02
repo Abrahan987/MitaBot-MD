@@ -1,50 +1,95 @@
-/**
- * 📀 Plugin: Spotify Search (spotdown.org)
- * 📌 Base: https://spotdown.org
- * 💬 Nota: Jangan hapus wm bangss 😎
- */
+import fetch from 'node-fetch'
+import fs from 'fs'
+import { download, removeFile, search } from '../lib/ytdlp.js'
 
-import axios from 'axios';
+const SPOTIFY_RE = /^https?:\/\/(open\.)?spotify\.com\/(intl-[a-z-]+\/)?(track|album|playlist|episode)\/[A-Za-z0-9]+/i
+const MAX_INLINE = 16 * 1024 * 1024
 
-let handler = async (m, { conn, text, usedPrefix, command }) => {
-  if (!text) throw `🧩 Ejemplo:\n${usedPrefix + command} Let down`;
+const cleanName = (name = 'audio') =>
+  name.replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 100) || 'audio'
+
+async function spotifyMeta(url) {
+  try {
+    const res = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`, { timeout: 15000 })
+    if (!res.ok) return null
+    const data = await res.json()
+    return {
+      title: data.title,
+      cover: data.thumbnail_url,
+      provider: data.provider_name,
+    }
+  } catch {
+    return null
+  }
+}
+
+let handler = async (m, { conn, text, command, usedPrefix }) => {
+  if (!text) {
+    throw `🎧 Ingresa un enlace de Spotify o el nombre de la canción.\n\n` +
+      `*Ejemplos:*\n• ${usedPrefix + command} https://open.spotify.com/track/0VjIjW4GlUZAMYd2vXMi3b\n` +
+      `• ${usedPrefix + command} blinding lights`
+  }
+
+  const input = text.trim()
+  const isSpotify = SPOTIFY_RE.test(input)
+  let meta = { title: input, cover: null, provider: 'YouTube' }
+
+  if (isSpotify) {
+    await conn.sendMessage(m.chat, { react: { text: '⏳', key: m.key } }).catch(() => {})
+    const info = await spotifyMeta(input)
+    if (info?.title) meta = { ...meta, ...info }
+  }
+
+  const query = isSpotify ? `${meta.title} audio` : input
+  const results = await search(query, { limit: 5 })
+  if (!results.length) throw new Error('No se encontró la canción.')
+
+  await m.reply(`🎧 *${results[0].title}*\n⏳ Descargando...`)
+
+  let res = null
+  let track = null
+  const errors = []
+  for (const candidate of results) {
+    try {
+      res = await download(candidate.url, { mode: 'audio', audioFormat: 'm4a' })
+      track = candidate
+      break
+    } catch (e) {
+      errors.push(e.message)
+    }
+  }
+  if (!res) throw new Error(errors[0] || 'No se pudo descargar la canción.')
+
+  const buffer = fs.readFileSync(res.path)
+  removeFile(res.path)
+
+  const fileName = `${cleanName(track.title)}.${res.ext}`
+  const caption = `
+「✦」*${track.title}*
+> ⴵ Duración: *${track.duration ? new Date(track.duration * 1000).toISOString().slice(14, 19) : 'N/A'}*
+> ✦ Fuente: *${meta.provider}*
+> 🜸 Peso: *${(buffer.length / 1048576).toFixed(2)} MB*
+`.trim()
 
   try {
-    const res = await axios.get('https://spotdown.org/api/song-details', {
-      params: { url: text },
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:144.0) Gecko/20100101 Firefox/144.0',
-        'Accept': 'application/json, text/plain, */*',
-        'Referer': 'https://spotdown.org/search',
-      }
-    });
-
-    const song = res.data;
-    if (!song || !song.title) throw 'No se encontraron resultados 😿';
-
-    let info = `
-🎶 *${song.title}*
-👤 *Artista:* ${song.artist || 'Desconocido'}
-💽 *Álbum:* ${song.album || 'No disponible'}
-🕐 *Duración:* ${song.duration || 'N/A'}
-🔗 *Enlace:* ${song.url || text}
-`.trim();
-
-    await conn.reply(m.chat, info, m);
-
-    // Si tiene portada, la envía
-    if (song.cover) {
-      await conn.sendFile(m.chat, song.cover, 'cover.jpg', song.title, m);
+    if (meta.cover) {
+      await conn.sendMessage(m.chat, { image: { url: meta.cover }, caption }, { quoted: m })
     }
+  } catch {}
 
-  } catch (error) {
-    console.error(error);
-    throw `❌ Error al obtener detalles de la canción.\n${error.message}`;
-  }
-};
+  await conn.sendMessage(m.chat, {
+    audio: buffer,
+    mimetype: res.ext === 'mp3' ? 'audio/mpeg' : 'audio/mp4',
+    fileName,
+    ptt: false,
+  }, { quoted: m })
 
-handler.help = ['spotify <texto>'];
-handler.tags = ['tools', 'music'];
-handler.command = /^(spotify|spotifys|spotidown|song)$/i;
+  await conn.sendMessage(m.chat, { react: { text: '✅', key: m.key } }).catch(() => {})
+}
 
-export default handler;
+handler.help = ['spotify <url|nombre>', 'plays <nombre>']
+handler.tags = ['downloader', 'music']
+handler.command = ['spotify', 'spotifys', 'spotidown', 'song', 'plays', 'playspotify', 'splay']
+handler.limit = true
+
+export default handler

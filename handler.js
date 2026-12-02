@@ -26,6 +26,8 @@ export async function handler(chatUpdate) {
         return;
     if (global.db.data == null)
         await global.loadDatabase()
+    // Los plugins usan `conn` global: en sesiones de sub-bot debe apuntar al socket actual.
+    global.conn = this
     try {
         m = smsg(this, m) || m
         if (!m)
@@ -434,7 +436,7 @@ export async function handler(chatUpdate) {
                     }
                 }
                 let hl = _prefix
-                let adminMode = global.db.data.chats[m.chat].modoadmin
+                let adminMode = global.db.data.chats[m.chat]?.modoadmin
                 let mini = `${plugins.botAdmin || plugins.admin || plugins.group || plugins || noPrefix || hl || m.text.slice(0, 1) == hl || plugins.command}`
                 if (adminMode && !isOwner && !isROwner && m.isGroup && !isAdmin && mini) return
                 if (plugin.rowner && plugin.owner && !(isROwner || isOwner)) {

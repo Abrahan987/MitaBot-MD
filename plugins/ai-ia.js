@@ -1,5 +1,6 @@
 import axios from 'axios'
 import fetch from 'node-fetch'
+import { chat } from '../lib/ai.js'
 
 let handler = async (m, { conn, usedPrefix, command, text }) => {
 const isQuotedImage = m.quoted && (m.quoted.msg || m.quoted).mimetype && (m.quoted.msg || m.quoted).mimetype.startsWith('image/')
@@ -46,28 +47,12 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // Función para enviar una imagen y obtener el análisis
 async function fetchImageBuffer(content, imageBuffer) {
-try {
-const response = await axios.post('https://ai.siputzx.my.id', {
-content: content,
-imageBuffer: imageBuffer 
-}, {
-headers: {
-'Content-Type': 'application/json' 
-}})
-return response.data
-} catch (error) {
-console.error('Error:', error)
-throw error }}
+  const b64 = Buffer.from(imageBuffer).toString('base64')
+  const result = await chat(content, { image: `data:image/jpeg;base64,${b64}` })
+  return { result }
+}
+
 // Función para interactuar con la IA usando prompts
 async function luminsesi(q, username, logic) {
-try {
-const response = await axios.post("https://ai.siputzx.my.id", {
-content: q,
-user: username,
-prompt: logic,
-webSearchMode: false
-})
-return response.data.result
-} catch (error) {
-console.error(`${msm} Error al obtener:`, error)
-throw error }}
+  return chat(q, { system: logic })
+}

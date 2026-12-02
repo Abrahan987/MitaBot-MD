@@ -1,47 +1,40 @@
-import { igdl } from 'ruhend-scraper'
+import fs from 'fs'
+import { download, removeFile } from '../lib/ytdlp.js'
 
-const handler = async (m, { text, conn, args }) => {
-  if (!args[0]) {
-    return conn.reply(m.chat, `${emoji} Por favor, ingresa un enlace de Facebook.`, m)
+const handler = async (m, { text, conn, usedPrefix, command }) => {
+  const url = (text || '').trim()
+  if (!/^https?:\/\//i.test(url)) {
+    return conn.reply(m.chat, `${global.emoji} Ingresa un enlace de Facebook.\n\n*Ejemplo:*\n${usedPrefix + command} https://www.facebook.com/watch/?v=123456789`, m)
   }
 
-  let res;
   try {
-    await m.react(rwait);
-    res = await igdl(args[0]);
-  } catch (e) {
-    return conn.reply(m.chat, `${msm} Error al obtener datos. Verifica el enlace.`, m)
-  }
+    await m.react(global.rwait)
+  } catch {}
 
-  let result = res.data;
-  if (!result || result.length === 0) {
-    return conn.reply(m.chat, `${emoji2} No se encontraron resultados.`, m)
-  }
-
-  let data;
   try {
-    data = result.find(i => i.resolution === "720p (HD)") || result.find(i => i.resolution === "360p (SD)");
-  } catch (e) {
-    return conn.reply(m.chat, `${msm} Error al procesar los datos.`, m)
-  }
+    const res = await download(url, { mode: 'video', quality: 720 })
+    const buffer = fs.readFileSync(res.path)
+    removeFile(res.path)
 
-  if (!data) {
-    return conn.reply(m.chat, `${emoji2} No se encontró una resolución adecuada.`, m)
-  }
+    await conn.sendMessage(m.chat, {
+      video: buffer,
+      caption: `${global.emoji} Aquí tienes ฅ^•ﻌ•^ฅ`,
+      fileName: 'facebook.mp4',
+      mimetype: 'video/mp4',
+    }, { quoted: m })
 
-  let video = data.url;
-  try {
-    await conn.sendMessage(m.chat, { video: { url: video }, caption: `${emoji} Aqui tienes ฅ^•ﻌ•^ฅ.`, fileName: 'fb.mp4', mimetype: 'video/mp4' }, { quoted: m })
-    await m.react(done);
+    try { await m.react(global.done) } catch {}
   } catch (e) {
-    return conn.reply(m.chat, `${msm} Error al enviar el video.`, m)
-    await m.react(error);
+    console.error('[facebook]', e)
+    await conn.reply(m.chat, `${global.msm} No se pudo descargar.\n*Error:* ${e.message}`, m)
+    try { await m.react(global.error) } catch {}
   }
 }
 
-handler.help = ['facebook', 'fb']
+handler.help = ['facebook <link>', 'fb <link>']
 handler.tags = ['descargas']
 handler.command = ['facebook', 'fb']
-handler.group = true;
+handler.group = true
+handler.limit = true
 
 export default handler

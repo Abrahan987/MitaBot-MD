@@ -64,6 +64,21 @@
 <a href="https://wa.me/18293142989" target="blank"><img src="https://img.shields.io/badge/Felix-25D366?style=for-the-badge&logo=whatsapp&logoColor=white" /></a>
 
 
+
+### `—◉ VARIABLES DE ENTORNO (OPCIONALES)`
+
+| Variable | Para qué sirve |
+| --- | --- |
+| `OWNER_NUMBERS` | Números del dueño separados por coma (ej: `5215512345678,50584887870`) |
+| `YT_COOKIES` | Ruta a un `cookies.txt` exportado de YouTube. Útil cuando YouTube pide "confirma que no eres un bot" en servidores/VPS |
+| `YT_PROXY` | Proxy para las descargas (`http://usuario:pass@ip:puerto`) |
+| `YTDLP_PATH` | Ruta manual al binario de `yt-dlp` si no está en el `PATH` |
+| `AI_ENDPOINT` / `AI_MODEL` | Endpoint compatible con OpenAI para los comandos de IA |
+
+> El bot detecta `yt-dlp` como binario, como módulo de Python (`python3 -m yt_dlp`) o en la ruta indicada por `YTDLP_PATH`.
+> `ffmpeg` es necesario para convertir audio a MP3 y para unir video con audio en HD.
+
+---
 ## **`👉 Despliegue en SwalloX🚀`**
 
 <a href="https://dash.swallox.com">
@@ -98,7 +113,12 @@ pkg update && pkg upgrade -y
 pkg install -y nodejs-lts git python clang make pkg-config libvips ffmpeg libwebp
 
 ```
- 4. **Configurar variables de entorno (Importante para evitar errores con Sharp):**
+ 4. **Instalar `yt-dlp` (necesario para YouTube, Spotify, TikTok, Instagram y Facebook):**
+```bash
+pip install -U yt-dlp
+
+```
+ 5. **Configurar variables de entorno (Importante para evitar errores con Sharp):**
 ```bash
 export GYP_DEFINES="android_ndk_path=''"
 
@@ -107,22 +127,22 @@ export GYP_DEFINES="android_ndk_path=''"
 echo 'export GYP_DEFINES="android_ndk_path=\"\""' >> ~/.bashrc
 
 ```
- 5. **Clonar el repositorio:**
+ 6. **Clonar el repositorio:**
 ```bash
 git clone https://github.com/jonathanggg/MitaBot-MD.git Mita
 
 ```
- 6. **Entrar a la carpeta del bot:**
+ 7. **Entrar a la carpeta del bot:**
 ```bash
 cd Mita
 
 ```
- 7. **Instalar los módulos de Node.js:**
+ 8. **Instalar los módulos de Node.js:**
 ```bash
 npm i
 
 ```
- 8. **Instalar Sharp para procesar imágenes (optimizado para Android/Termux):**
+ 9. **Instalar Sharp para procesar imágenes (optimizado para Android/Termux):**
 ```bash
 npm install --cpu=wasm32 sharp
 
@@ -131,7 +151,7 @@ npm install --cpu=wasm32 sharp
 npm install @img/sharp-wasm32
 
 ```
- 9. **Iniciar el bot:**
+ 10. **Iniciar el bot:**
 ```bash
 npm start
 

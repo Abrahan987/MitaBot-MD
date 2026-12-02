@@ -95,6 +95,8 @@ return path.dirname(global.__filename(pathURL, true))
 return createRequire(dir)
 }
 
+global.APIs = global.APIs || {}
+global.APIKeys = global.APIKeys || {}
 global.API = (name, path = '/', query = {}, apikeyqueryname) => (name in global.APIs ? global.APIs[name] : name) + path + (query || apikeyqueryname ? '?' + new URLSearchParams(Object.entries({...query, ...(apikeyqueryname ? {[apikeyqueryname]: global.APIKeys[name in global.APIs ? global.APIs[name] : name]} : {})})) : '');
 
 global.timestamp = {start: new Date}
@@ -354,7 +356,7 @@ mitaJadiBot({pathMitaJadiBot: botPath, m: null, conn, args: '', usedPrefix: '/',
 }
 }
 
-const pluginFolder = global.__dirname(join(__dirname, './plugins/index'))
+const pluginFolder = global.__dirname(join(__dirname, './plugins'))
 const pluginFilter = (filename) => /\.js$/.test(filename)
 global.plugins = {}
 async function filesInit() {
@@ -364,10 +366,11 @@ const file = global.__filename(join(pluginFolder, filename))
 const module = await import(file)
 global.plugins[filename] = module.default || module
 } catch (e) {
-conn.logger.error(e)
+conn.logger.error(`[plugin] ${filename}: ${e.message}`)
 delete global.plugins[filename]
 }}}
-filesInit().then((_) => Object.keys(global.plugins)).catch(console.error);
+await filesInit()
+console.log(chalk.greenBright(`  ✓ Plugins cargados: ${Object.keys(global.plugins).length}`))
 
 global.reload = async (_ev, filename) => {
 if (pluginFilter(filename)) {
@@ -394,7 +397,7 @@ global.plugins = Object.fromEntries(Object.entries(global.plugins).sort(([a], [b
 }}
 }}
 Object.freeze(global.reload)
-watch(pluginFolder, global.reload)
+if (existsSync(pluginFolder)) watch(pluginFolder, global.reload)
 await global.reloadHandler()
 async function _quickTest() {
 const test = await Promise.all([
