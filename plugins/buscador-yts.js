@@ -1,29 +1,45 @@
-import yts from 'yt-search'
+import { search } from '../lib/ytdlp.js'
 
-var handler = async (m, { text, conn, args, command, usedPrefix }) => {
-
-if (!text) return conn.reply(m.chat, `${emoji} Por favor, ingresa una busqueda de Youtube.`, m)
-
-conn.reply(m.chat, wait, m)
-
-let results = await yts(text)
-let tes = results.all
-let teks = results.all.map(v => {
-switch (v.type) {
-case 'video': return `「✦」Resultados de la búsqueda para *<${text}>*
-
-> ☁️ Título » *${v.title}*
-> 🍬 Canal » *${v.author.name}*
-> 🕝 Duración » *${v.timestamp}*
-> 📆 Subido » *${v.ago}*
-> 👀 Vistas » *${v.views}*
-> 🔗 Enlace » ${v.url}`}}).filter(v => v).join('\n\n••••••••••••••••••••••••••••••••••••\n\n')
-
-conn.sendFile(m.chat, tes[0].thumbnail, 'yts.jpeg', teks, m)
-
+const fmtDuration = (sec) => {
+  if (!sec) return 'N/A'
+  const s = Number(sec)
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
-handler.help = ['ytsearch']
+
+let handler = async (m, { conn, text, usedPrefix, command }) => {
+  if (!text) {
+    return conn.reply(m.chat, `${global.emoji} Ingresa lo que quieres buscar en YouTube.\n\n*Ejemplo:*\n${usedPrefix + command} música relajante`, m)
+  }
+
+  await conn.reply(m.chat, global.wait, m)
+
+  try {
+    const results = await search(text, { limit: 10 })
+    if (!results.length) throw new Error('No se encontraron resultados.')
+
+    const list = results.map((v, i) => [
+      `「✦」*${i + 1}.* ${v.title}`,
+      '',
+      `> ☁️ Canal » *${v.uploader || 'Desconocido'}*`,
+      `> 🕝 Duración » *${fmtDuration(v.duration)}*`,
+      `> 🔗 Enlace » ${v.url}`,
+    ].join('\n')).join('\n\n••••••••••••••••••••••••••••••••••••\n\n')
+
+    const teks = `「✦」Resultados de la búsqueda para *<${text}>*\n\n${list}`
+
+    if (results[0].thumbnail) {
+      await conn.sendMessage(m.chat, { image: { url: results[0].thumbnail }, caption: teks }, { quoted: m })
+    } else {
+      await conn.reply(m.chat, teks, m)
+    }
+  } catch (e) {
+    await conn.reply(m.chat, `${global.msm} Error: ${e.message}`, m)
+  }
+}
+
+handler.help = ['ytsearch <búsqueda>']
 handler.tags = ['buscador']
 handler.command = ['ytbuscar', 'ytsearch', 'yts', 'search']
+handler.limit = true
 
 export default handler
