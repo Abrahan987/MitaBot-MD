@@ -139,6 +139,10 @@ const msgRetryCounterMap = (MessageRetryMap) => { };
 const msgRetryCounterCache = new NodeCache()
 const {version} = await fetchLatestBaileysVersion();
 let phoneNumber = global.botNumber
+const isRegistered = !!state.creds.registered
+if (!isRegistered && fs.existsSync(`./${sessions}/creds.json`)) {
+console.log(chalk.bold.yellowBright(`\n⚠︎ La sesión en ./${sessions} quedó a medio vincular, se pedirá un código nuevo.`))
+}
 
 const methodCodeQR = process.argv.includes("qr")
 const methodCode = !!phoneNumber || process.argv.includes("code")
@@ -153,7 +157,7 @@ let opcion
 if (methodCodeQR) {
 opcion = '1'
 }
-if (!methodCodeQR && !methodCode && !fs.existsSync(`./${sessions}/creds.json`)) {
+if (!methodCodeQR && !methodCode && !isRegistered) {
 do {
 console.log(chalk.cyanBright(`\n╭${line('─')}╮`))
 console.log(chalk.cyanBright('│') + chalk.bold.white('             MÉTODO DE CONEXIÓN             ') + chalk.cyanBright('│'))
@@ -162,7 +166,7 @@ opcion = await question(opcionQR('  [1] ') + chalk.white('Código QR\n') + opcio
 
 if (!/^[1-2]$/.test(opcion)) {
 console.log(chalk.bold.redBright(`  ✖ Selecciona únicamente 1 o 2.`))
-}} while (opcion !== '1' && opcion !== '2' || fs.existsSync(`./${sessions}/creds.json`))
+}} while (opcion !== '1' && opcion !== '2' || isRegistered)
 } 
 
 console.info = () => {} 
@@ -192,7 +196,7 @@ version,
 
 global.conn = makeWASocket(connectionOptions);
 
-if (!fs.existsSync(`./${sessions}/creds.json`)) {
+if (!isRegistered) {
 if (opcion === '2' || methodCode) {
 opcion = '2'
 if (!conn.authState.creds.registered) {
@@ -210,12 +214,22 @@ phoneNumber = `+${phoneNumber}`
 rl.close()
 addNumber = phoneNumber.replace(/\D/g, '')
 setTimeout(async () => {
-let codeBot = await conn.requestPairingCode(addNumber)
+let codeBot
+try {
+codeBot = await conn.requestPairingCode(addNumber)
+} catch (e) {
+console.log(chalk.bold.redBright(`\n⚠︎ No se pudo pedir el código: ${e?.message || e}`))
+console.log(chalk.bold.yellowBright(`  Revisa tu conexión, borra la carpeta ${sessions}/ y vuelve a intentar.`))
+return
+}
 codeBot = codeBot?.match(/.{1,4}/g)?.join("-") || codeBot
 console.log(chalk.magentaBright(`\n╭${line('─', 42)}╮`))
 console.log(chalk.magentaBright('│') + chalk.bold.white('     CÓDIGO DE VINCULACIÓN     ') + chalk.magentaBright('│'))
 console.log(chalk.magentaBright('╰' + line('─', 42) + '╯'))
 console.log(chalk.bold.white(`\n              ${codeBot}\n`))
+setTimeout(() => {
+if (global.stopped !== 'open') console.log(chalk.bold.yellowBright(`\n⚠︎ Si el código no vinculó: expira en ~2 minutos, borra la carpeta ${sessions}/ y reinicia el bot.`))
+}, 120000)
 }, 3000)
 }}}
 }
@@ -231,6 +245,19 @@ if (opts['autocleartmp'] && (global.support || {}).find) {
     tmp.forEach((filename) => spawn('find', [filename, '-amin', '3', '-type', 'f', '-delete']))
 }
 }, 30 * 1000);
+}
+
+async function quitarSesionInvalida(motivo) {
+console.log(chalk.bold.yellowBright(`\n⚠︎ ${motivo}`))
+try {
+const destino = `./${sessions}.invalida-${Date.now()}`
+fs.renameSync(`./${sessions}`, destino)
+console.log(chalk.bold.cyanBright(`  La sesión se movió a ${destino}`))
+} catch (e) {
+console.log(chalk.bold.redBright(`  No se pudo mover la carpeta ${sessions}: ${e.message}`))
+}
+console.log(chalk.bold.white(`  Reinicia el bot y vincula de nuevo.`))
+process.exit(0)
 }
 
 async function connectionUpdate(update) {
@@ -265,7 +292,7 @@ console.log(chalk.greenBright(`╰${line('━')}╯\n`))
 let reason = new Boom(lastDisconnect?.error)?.output?.statusCode
 if (connection === 'close') {
 if (reason === DisconnectReason.badSession) {
-console.log(chalk.bold.cyanBright(`\n⚠︎ SIN CONEXIÓN, BORRE LA CARPETA ${global.sessions} Y REINICIE EL SERVIDOR ⚠︎`))
+await quitarSesionInvalida('Sesión inválida (badSession).')
 } else if (reason === DisconnectReason.connectionClosed) {
 console.log(chalk.bold.magentaBright(`\n╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ☹\n┆ ⚠︎ CONEXION CERRADA, RECONECTANDO....\n╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ☹`))
 await global.reloadHandler(true).catch(console.error)
@@ -274,9 +301,9 @@ console.log(chalk.bold.blueBright(`\n╭┄┄┄┄┄┄┄┄┄┄┄┄┄�
 await global.reloadHandler(true).catch(console.error)
 } else if (reason === DisconnectReason.connectionReplaced) {
 console.log(chalk.bold.yellowBright(`\n╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ✗\n┆ ⚠︎ CONEXIÓN REEMPLAZADA, SE HA ABIERTO OTRA NUEVA SESION, POR FAVOR, CIERRA LA SESIÓN ACTUAL PRIMERO.\n╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ✗`))
+process.exit(0)
 } else if (reason === DisconnectReason.loggedOut) {
-console.log(chalk.bold.redBright(`\n⚠︎ SIN CONEXIÓN, BORRE LA CARPETA ${global.sessions} Y REINICIE EL SERVIDOR ⚠︎`))
-await global.reloadHandler(true).catch(console.error)
+await quitarSesionInvalida('La sesión fue cerrada desde WhatsApp (loggedOut).')
 } else if (reason === DisconnectReason.restartRequired) {
 console.log(chalk.bold.cyanBright(`\n╭┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ✓\n┆ ✧ CONECTANDO AL SERVIDOR...\n╰┄┄┄┄┄┄┄┄┄┄┄┄┄┄ • • • ┄┄┄┄┄┄┄┄┄┄┄┄┄┄ ✓`))
 await global.reloadHandler(true).catch(console.error)
@@ -356,7 +383,7 @@ mitaJadiBot({pathMitaJadiBot: botPath, m: null, conn, args: '', usedPrefix: '/',
 }
 }
 
-const pluginFolder = global.__dirname(join(__dirname, './plugins'))
+const pluginFolder = join(__dirname, './plugins')
 const pluginFilter = (filename) => /\.js$/.test(filename)
 global.plugins = {}
 async function filesInit() {
